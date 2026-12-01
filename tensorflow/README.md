@@ -2,6 +2,8 @@
 
 28×28 손글씨 숫자를 분류하는 CNN을 학습하고, 이미지를 받아 예측하는 API를 만든 실습입니다. 웹 화면은 [flask/mnist_web](../flask/mnist_web)에 있습니다.
 
+**연결:** [flask/mnist_web](../flask/mnist_web)이 이 폴더의 `/predict`(8888)를 호출합니다. ([전체 구조](../README.md))
+
 ## 실행 화면
 
 학습 기록(`history.png`)입니다.

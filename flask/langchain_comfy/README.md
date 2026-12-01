@@ -2,6 +2,8 @@
 
 한글 요청을 LangChain이 `original · positive · negative` JSON으로 바꾼 뒤 ComfyUI로 이미지를 생성합니다.
 
+**연결:** LangChain으로 Ollama(11434)를 호출한 뒤 ComfyUI(8188)로 이미지를 생성합니다. ([전체 구조](../../README.md))
+
 ## 실행 화면
 
 입력 화면입니다.

@@ -2,6 +2,8 @@
 
 브라우저 → Flask(`/api/chat`) → Ollama 순서로 요청을 전달합니다. 브라우저는 같은 서버만 호출하므로 CORS 문제가 없습니다.
 
+**연결:** Ollama(11434)를 호출합니다. ([전체 구조](../../README.md))
+
 ## 실행 화면
 
 <img src="docs/result.png" width="520" alt="채팅 응답 화면">

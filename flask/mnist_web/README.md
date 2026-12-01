@@ -2,6 +2,8 @@
 
 브라우저에 그린 숫자를 Flask 웹 서버가 추론 서버([tensorflow](../../tensorflow))로 전달하고 결과를 보여 줍니다.
 
+**연결:** [tensorflow](../../tensorflow) 폴더의 `/predict`(8888)를 호출합니다. ([전체 구조](../../README.md))
+
 ## 실행 화면
 
 캔버스에 7을 그려 예측한 화면입니다.
