@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MNIST 손글씨 숫자 인식</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>✏️ 손글씨 숫자 인식</h1>
+      <p>숫자를 그리면 GPU 워크스테이션의 딥러닝 모델이 맞혀 드려요</p>
+    </div>
+
+    <div class="card">
+      <div class="canvas-wrap">
+        <div class="board-box">
+          <canvas id="board" width="280" height="280"></canvas>
+          <div class="tools">
+            <label class="size-row">펜 굵기
+              <input id="size" type="range" min="8" max="40" value="24"/>
+            </label>
+            <div class="btn-row">
+              <button id="clear" type="button">지우기</button>
+              <button id="predict" type="button">예측하기</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="side">
+          <div class="result-box">
+            <div class="result-label">예측 결과</div>
+            <div class="digit" id="digit">?</div>
+            <div class="bar"><div class="bar-fill" id="bar"></div></div>
+            <div id="result">숫자를 그린 뒤 “예측하기”를 눌러 주세요</div>
+          </div>
+
+          <ul class="tips">
+            <li>마우스/터치로 캔버스에 <b>진하게</b> 숫자를 그려 보세요.</li>
+            <li>배경은 흰색, 글씨는 검정색으로 전송됩니다.</li>
+            <li>서버에서 28×28로 전처리한 뒤 모델에 입력합니다.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">Web Server (Flask) → POST → GPU Workstation (TensorFlow)</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('board');
+    const ctx = canvas.getContext('2d');
+    const sizeEl = document.getElementById('size');
+    const clearBtn = document.getElementById('clear');
+    const predictBtn = document.getElementById('predict');
+    const resultEl = document.getElementById('result');
+    const digitEl = document.getElementById('digit');
+    const barEl = document.getElementById('bar');
+    const IDLE_MSG = '숫자를 그린 뒤 “예측하기”를 눌러 주세요';
+
+    // 초기 설정: 흰 배경
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#000';
+
+    let drawing = false;
+    let last = null;
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      // CSS로 캔버스 크기가 달라져도 280x280 좌표로 보정
+      const sx = canvas.width / rect.width;
+      const sy = canvas.height / rect.height;
+      const pt = (e.touches && e.touches[0]) ? e.touches[0] : e;
+      return { x: (pt.clientX - rect.left) * sx, y: (pt.clientY - rect.top) * sy };
+    }
+
+    function start(e) {
+      drawing = true;
+      ctx.lineWidth = Number(sizeEl.value);
+      last = getPos(e);
+      // 점 하나도 찍히도록
+      ctx.beginPath();
+      ctx.moveTo(last.x, last.y);
+      ctx.lineTo(last.x, last.y);
+      ctx.stroke();
+      e.preventDefault();
+    }
+    function move(e) {
+      if (!drawing) return;
+      const p = getPos(e);
+      ctx.beginPath();
+      ctx.moveTo(last.x, last.y);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      last = p;
+      e.preventDefault();
+    }
+    function end() { drawing = false; last = null; }
+
+    // 마우스
+    canvas.addEventListener('mousedown', start);
+    canvas.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', end);
+    // 터치
+    canvas.addEventListener('touchstart', start, { passive: false });
+    canvas.addEventListener('touchmove', move, { passive: false });
+    canvas.addEventListener('touchend', end);
+
+    function resetResult() {
+      digitEl.textContent = '?';
+      barEl.style.width = '0%';
+      resultEl.classList.remove('error');
+      resultEl.textContent = IDLE_MSG;
+    }
+
+    clearBtn.addEventListener('click', () => {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      resetResult();
+    });
+
+    predictBtn.addEventListener('click', async () => {
+      resultEl.classList.remove('error');
+      resultEl.textContent = '예측 중...';
+      // 캔버스를 PNG Blob으로 만들어 multipart/form-data로 업로드
+      const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+      const fd = new FormData();
+      fd.append('file', blob, 'drawn.png');
+      try {
+        const r = await fetch('/predict', { method: 'POST', body: fd });
+        const j = await r.json();
+        if (j.error) {
+          resultEl.classList.add('error');
+          resultEl.textContent = '에러: ' + j.error;
+        } else {
+          digitEl.textContent = j.digit;
+          digitEl.classList.remove('pop');
+          void digitEl.offsetWidth; // 애니메이션 재시작
+          digitEl.classList.add('pop');
+          barEl.style.width = (j.prob * 100).toFixed(1) + '%';
+          resultEl.textContent = `확률 ${(j.prob * 100).toFixed(2)}%`;
+        }
+      } catch (e) {
+        resultEl.classList.add('error');
+        resultEl.textContent = '네트워크 에러';
+      }
+    });
+  </script>
+</body>
+</html>

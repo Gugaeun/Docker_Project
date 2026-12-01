@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LangChain + ComfyUI</title>
+    <style>
+        :root {
+            --bg1: #14110f; --bg2: #1f1a16; --panel: #2b241e; --wood: #5a3d26; --wood-light: #7d5736; --wood-dark: #3a2616;
+            --torch: #ffa63d; --torch-soft: #ffd27a; --crystal: #4fd1ff; --violet: #9b6bff;
+            --text: #f3e6d0; --muted: #b9a68a; --ok: #8be28b; --bad: #ff9b8a;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; min-height: 100vh; color: var(--text);
+            font-family: "Noto Sans KR", "Malgun Gothic", sans-serif;
+            background-color: var(--bg1);
+            background-image:
+                radial-gradient(circle at 12% 8%, rgba(255,166,61,.25), transparent 38%),
+                radial-gradient(circle at 90% 20%, rgba(79,209,255,.12), transparent 34%),
+                conic-gradient(var(--bg2) 25%, transparent 0 50%, var(--bg2) 0 75%, transparent 0);
+            background-size: auto, auto, 24px 24px;
+            background-attachment: fixed;
+        }
+        .wrap { max-width: 860px; margin: 0 auto; padding: 36px 16px 56px; }
+        h1 { margin: 0 0 6px; text-align: center; font-size: 1.6rem; color: var(--torch-soft); text-shadow: 3px 3px 0 #000; }
+        .sub { margin: 0 0 26px; text-align: center; font-size: .85rem; color: var(--muted); }
+        .flow { text-align: center; font-size: .78rem; color: var(--crystal); margin-bottom: 22px; }
+        .panel {
+            padding: 22px; background: var(--panel); border: 6px solid var(--wood); outline: 4px solid #0c0a09;
+            box-shadow: inset 0 0 0 3px #0c0a09, 0 0 36px rgba(255,166,61,.16), 10px 10px 0 rgba(0,0,0,.5);
+        }
+        label { display: block; margin-bottom: 8px; font-size: .8rem; color: var(--torch); font-weight: 700; }
+        textarea {
+            width: 100%; padding: 12px; margin-bottom: 16px; font: inherit; font-size: .95rem; line-height: 1.6;
+            color: var(--text); background: #0e0b09; border: 3px solid #000; resize: vertical; outline: none;
+        }
+        textarea:focus { border-color: var(--torch); }
+        button {
+            width: 100%; padding: 14px; font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer;
+            color: var(--torch-soft); background: var(--wood); border: 4px solid #000;
+            box-shadow: inset 4px 4px 0 var(--wood-light), inset -4px -4px 0 var(--wood-dark);
+        }
+        button:hover { filter: brightness(1.2); }
+        button:disabled { filter: grayscale(.6) brightness(.8); cursor: wait; }
+        .loading { display: none; margin-top: 18px; text-align: center; color: var(--crystal); font-size: .85rem; }
+        .loading.show { display: block; }
+        .error { margin-top: 18px; padding: 12px; color: var(--bad); background: #2a0f0b; border: 3px solid #000; word-break: break-word; }
+
+        h2 { margin: 26px 0 10px; font-size: .95rem; color: var(--torch); }
+        .json { margin: 0; padding: 14px; background: #0e0b09; border: 3px solid #000; font-family: Consolas, monospace; font-size: .85rem; line-height: 1.6; white-space: pre-wrap; word-break: break-word; color: var(--torch-soft); }
+        .rows { display: grid; gap: 10px; }
+        .row { padding: 12px 14px; background: #0e0b09; border: 3px solid #000; }
+        .row .k { display: block; margin-bottom: 4px; font-size: .72rem; font-weight: 700; }
+        .row .v { font-size: .92rem; line-height: 1.6; word-break: break-word; }
+        .k.orig { color: var(--muted); } .k.pos { color: var(--ok); } .k.neg { color: var(--bad); }
+        .used { font-size: .75rem; color: var(--muted); margin-top: 6px; }
+        .frame { display: inline-block; max-width: 100%; padding: 10px; background: var(--wood); border: 4px solid #000; box-shadow: 0 0 30px rgba(79,209,255,.3), 8px 8px 0 rgba(0,0,0,.5); }
+        .frame img { display: block; max-width: 100%; height: auto; border: 3px solid #000; }
+        .center { text-align: center; }
+        .caption { margin: 12px 0 0; text-align: center; font-size: .82rem; color: var(--muted); word-break: break-word; }
+        .detail { margin-top: 24px; }
+        .detail summary { cursor: pointer; font-size: .9rem; font-weight: 700; color: var(--torch); padding: 6px 0; }
+        .detail summary:hover { color: var(--torch-soft); }
+        .detail .json { margin: 10px 0 12px; }
+        footer { margin-top: 26px; text-align: center; font-size: .72rem; color: var(--muted); }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h1>LangChain × ComfyUI</h1>
+    <p class="sub">한글로 적으면 LangChain이 구조화 JSON으로 번역하고, 번역된 프롬프트로 이미지를 만듭니다</p>
+    <div class="flow">Flask → LangChain(Ollama) → JSON { original · positive · negative } → ComfyUI</div>
+
+    <div class="panel">
+        <form method="post" id="form">
+            <label for="ko">REQUEST (그리고 싶은 장면을 한글로)</label>
+            <textarea id="ko" name="ko" rows="3" required>{{ ko }}</textarea>
+            <button type="submit" id="gen">Generate</button>
+        </form>
+        <div class="loading" id="loading">번역(JSON)하고 그림을 그리는 중...</div>
+
+        {% if error %}
+        <div class="error">{{ error }}</div>
+        {% endif %}
+
+        {% if img_url %}
+        <h2>ComfyUI 결과 (번역된 프롬프트로 생성)</h2>
+        <div class="center"><div class="frame"><img src="{{ img_url }}" alt="생성된 이미지"></div></div>
+        {% if data %}<p class="caption">{{ data.positive }}</p>{% endif %}
+        {% endif %}
+
+        {% if data %}
+        <details class="detail">
+            <summary>구조화 출력(JSON) 보기</summary>
+            <pre class="json">{{ json_text }}</pre>
+            <div class="rows">
+                <div class="row"><span class="k orig">original (한글 원문 · ComfyUI에는 보내지 않음)</span><div class="v">{{ data.original }}</div></div>
+                <div class="row"><span class="k pos">positive (번역 · 긍정 노드로 전달)</span><div class="v">{{ data.positive }}</div></div>
+                <div class="row"><span class="k neg">negative (번역 · 부정 노드로 전달)</span><div class="v">{{ data.negative }}</div></div>
+            </div>
+        </details>
+        {% endif %}
+    </div>
+
+    <footer>Web Server (Flask) → LangChain + Ollama (LLM) → ComfyUI (GPU Server)</footer>
+</div>
+<script>
+    document.getElementById('form').addEventListener('submit', () => {
+        const btn = document.getElementById('gen');
+        btn.disabled = true; btn.textContent = 'Crafting...';
+        document.getElementById('loading').classList.add('show');
+    });
+</script>
+</body>
+</html>
