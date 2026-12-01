@@ -2,6 +2,12 @@
 
 꽃받침과 꽃잎 크기를 입력하면 붓꽃 품종(setosa, versicolor, virginica)을 알려주는 학습용 웹입니다.
 
+## 실행 화면
+
+Docker 컨테이너로 실행해 예측한 화면입니다.
+
+<img src="docs/result.png" width="420" alt="붓꽃 품종 예측 결과 화면">
+
 ## 구조
 
 - `train_model.py`: scikit-learn의 Iris 데이터를 학습용 80%(120건)로 나눠 `static/iris_data.json`에 저장합니다.
